@@ -1,4 +1,3 @@
-library(ggplot2)
 library(dplyr)
 library(tidyr)
 library(here)
@@ -168,29 +167,10 @@ redux_LEX <- redux_LEX %>%
    select(participant_id, CueID, cue_gloss, Response.ID, 
           Session.Prompt.Number, Tag.ID, EntryID, Frequency, LexicalClass, 
           MajorLocation, MinorLocation, NeighborhoodDensity, SignType, 
-          NumberOfMorphemes, Compound, 
+          NumberOfMorphemes, Compound, Iconicity,
           rwristX, rwristY, lwristX, lwristY, rshoulderX, rshoulderY, lshoulderX, 
           lshoulderY, noseX, noseY, rwristPres, lwristPres, rshoulderPres, 
           lshoulderPres, nosePres)
-
-# inspect Presence values by plotting wrist coordinates with color gradient by rwristPres
-ggplot(redux_LEX, aes(x = rwristX, y = rwristY,
-  color = rwristPres)) +
-  geom_point(alpha = 0.5) +
-  labs(title = "Right Wrist Coordinates by Presence Values",
-       x = "right wrist x",
-       y = "right wrist y") +
-  scale_color_gradient(low = "black", high = "pink", na.value = "grey50") +
-  theme_minimal()                      
-
-ggplot(redux_LEX, aes(x = lwristX, y = lwristY,
-                      color = lwristPres)) +
-  geom_point(alpha = 0.5) +
-  labs(title = "Left Wrist Coordinates by Presence Values",
-       x = "left wrist x",
-       y = "left wrist y") +
-  scale_color_gradient(low = "black", high = "pink", na.value = "grey50") +
-  theme_minimal()                      
 
 # replace out of frame keypoints (either X or Y is outside 0 - 1) with NA ----
  
@@ -263,22 +243,6 @@ redux_LEX <- redux_LEX %>%
     noseY = 1 - noseY
   )
 
-# replot keypoints to inspect inverted y values (y should skew toward 0, i.e., bottom of the screen)
-
-ggplot(redux_LEX, aes(x = rwristX, y = rwristY)) +
-  geom_point(alpha = 0.5) +
-  labs(title = "Right Wrist Coordinates After Inverting Y",
-       x = "right wrist x",
-       y = "right wrist y") +
-  theme_minimal()
-
-ggplot(redux_LEX, aes(x = lwristX, y = lwristY)) +
-  geom_point(alpha = 0.5) +
-  labs(title = "Left Wrist Coordinates After Inverting Y",
-       x = "left wrist x",
-       y = "left wrist y") +
-  theme_minimal()
-
 # determine handedness ----
 
 source(here("handedness_function.R"))
@@ -317,41 +281,13 @@ redux_LEX <- redux_LEX %>%
   ) %>%
   select(-lshoulderX_temp, -rshoulderX_temp) # remove temp variables
 
-# replot to inspect (should now look like everyone is right-handed)
+# create df with rows participant_id and Handedness
 
-ggplot(redux_LEX, aes(x = dominant_x, y = dominant_y)) +
-  geom_point(alpha = 0.5) +
-  labs(title = "Dominant Wrist Coordinates after flipping left-handed participants",
-       x = "dominant wrist x",
-       y = "dominant wrist y") +
-  theme_minimal()
-
-# plot nose x and y with color according to signer handedness
-ggplot(redux_LEX, aes(x = noseX, y = noseY, color = Handedness)) +
-  geom_point(alpha = 0.1) +
-  labs(title = "Nose Coordinates by Signer Handedness \nafter flipping left-handed signers",
-       x = "nose x",
-       y = "nose y") +
-  scale_color_manual(values = c("Left" = "blue", "Right" = "red")) +
-  theme_minimal()
-
-# left shoulder
-ggplot(redux_LEX, aes(x = lshoulderX, y = lshoulderY, color = Handedness)) +
-  geom_point(alpha = 0.1) +
-  labs(title = "Left Shoulder Coordinates by Signer Handedness \nafter flipping left-handed signers",
-       x = "left shoulder x",
-       y = "left shoulder y") +
- scale_color_manual(values = c("Left" = "blue", "Right" = "red")) +
-  theme_minimal()
-
-# right shoulder
-ggplot(redux_LEX, aes(x = rshoulderX, y = rshoulderY, color = Handedness)) +
-  geom_point(alpha = 0.1) +
-  labs(title = "Right Shoulder Coordinates by Signer Handedness \nafter flipping left-handed signers",
-       x = "right shoulder x",
-       y = "right shoulder y") +
-  scale_color_manual(values = c("Left" = "blue", "Right" = "red")) +
-  theme_minimal()
+sem_lex_handedness <- redux_LEX %>%
+  group_by(participant_id) %>%
+  select(participant_id, Handedness) %>%
+  slice(1) %>%
+  ungroup()
 
 # trim to mid third ----
 # add row called frame_number to redux_LEX that is the row number within each Response.ID
@@ -406,14 +342,6 @@ na_ratio_range <- range(mid_third$na_ratio)
 over_half_na <- mid_third %>%
   filter(na_ratio > 0.5) %>%
   summarise(count = n_distinct(Response.ID))
-
-# plot distribution of na_ratio for individual responses
-ggplot(mid_third, aes(x = na_ratio)) +
-  geom_histogram(binwidth = 0.05, fill = "blue", color = "black", alpha = 0.7) +
-  labs(title = "Histogram of NA Ratio in Dominant Wrist Values \n after removing fully NA responses",
-       x = "Ratio of Frames with NA in Dominant Wrist",
-       y = "Count") +
-  theme_minimal()
 
 # normalize keypoints ----
 
@@ -502,12 +430,14 @@ medians <- shoulder_scaled %>%
   ) %>%
   ungroup()
 
-# plot the dominant wrist
+unique_signs <- medians[!duplicated(medians$EntryID), ]
 
-ggplot(shoulder_scaled, aes(x = normal_dominant_x, y = normal_dominant_y)) +
-  geom_point(alpha = 0.5) +
-  labs(title = "Normalized Dominant Wrist Coordinates",
-       x = "Normalized Dominant X Coordinate",
-       y = "Normalized Dominant Y Coordinate") +
-  theme_minimal() 
+# count number of unique Arm signs over and under median Frequency
 
+unique_signs %>%
+  filter(MajorLocation == "Arm") %>%
+  mutate(FrequencyGroup = ifelse(Frequency > median(Frequency), "High", "Low")) %>%
+  count(FrequencyGroup)
+
+# get list of participants in Study1_df
+participants <- unique(Study1_df$participant_id)

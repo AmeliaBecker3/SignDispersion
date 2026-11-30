@@ -1,5 +1,7 @@
 library(here)
 library(ggplot2)
+library(gridExtra)
+library(tidyverse)
 
 # check if medians & shoulder_scaled exist; if not, run DataWrangling.R
 
@@ -9,7 +11,7 @@ if (!exists("medians") || !exists("shoulder_scaled")) {
 
 # create custom theme for ggplot2 
 my_theme <- function() {
-  theme_minimal() +
+  theme_minimal(base_family = "Arial") +
     theme(
       axis.title = element_text(size = 14),
       axis.text = element_text(size = 12),
@@ -29,201 +31,106 @@ my_theme <- function() {
 
 # create a df that is just one single row that is a middle frame of a random single Response.ID
 
-single_frame <- shoulder_scaled %>%
+single_frame <- medians %>%
   group_by(Response.ID) %>%
-  slice(floor(n() / 2)) %>%
+  slice(pmax(1L, floor(n() / 2))) %>%
   ungroup() %>%
   sample_n(1)
 
 # create a plot with: nose_x and nose_y as red points, right_shoulder_x and y and 
 # left_shoulder_x and y as red x, dominant_x and dominant_y as red circles
 
-ggplot(single_frame) +
+mp_normalized_keypoints <- ggplot(single_frame) +
   #raw points
-  geom_point(aes(x = noseX, y = noseY), color = "red", size = 6) +
-  geom_point(aes(x = rshoulderX, y = rshoulderY), color = "red", shape = 4, size = 6, 
+  geom_point(aes(x = noseX, y = noseY), color = "gray", size = 3) +
+  geom_point(aes(x = rshoulderX, y = rshoulderY), color = "gray", shape = 4, size = 3, 
              # make the shape bold face
              stroke = 2
   ) +
-  geom_point(aes(x = lshoulderX, y = lshoulderY), color = "red", shape = 4, size = 6, stroke = 2) +
-  geom_point(aes(x = dominant_x, y = dominant_y), color = "red", shape = 1, size = 6, stroke = 2) +
+  geom_point(aes(x = lshoulderX, y = lshoulderY), color = "gray", shape = 4, size = 3, stroke = 2) +
+  geom_point(aes(x = dominant_x, y = dominant_y), color = "gray", shape = 1, size = 3, stroke = 2) +
   xlim(0, 1) + ylim(0, 1) +
-  labs(title = "Mediapipe Normalized Keypoints",
+  labs(title = "Mediapipe Keypoints",
        x = "X Coordinate",
        y = "Y Coordinate") +
   my_theme() +
   # increase font size for axis labels and title
-  theme(    axis.title = element_text(size = 25),
-            axis.text = element_text(size = 20),
-            plot.title = element_text(size = 25, face = "bold"),
-            legend.title = element_text(size = 20),
-            legend.text = element_text(size = 20)) +
+  theme(    axis.title = element_text(size = 14),
+            axis.text = element_text(size = 14),
+            plot.title = element_text(size = 14, face = "bold"),
+            legend.title = element_text(size = 14),
+            legend.text = element_text(size = 14),
+            plot.margin = margin(t = 10, r = 30, b = 10, l = 10)  # extra right margin
+  ) +
+  scale_y_continuous(limits = c(-.25, 1), expand = c(0, 0)) +
+  scale_x_continuous(limits = c(0, 1), expand = c(0, 0))
+  
+
+
+#after nose centering
+nose_centered_keypoints <- ggplot(single_frame) +
+  geom_point(aes(x = centered_nose_x, y = centered_nose_y), 
+             color = "gold", size = 3) +
+  geom_point(aes(x = centered_right_shoulder_x, y = centered_right_shoulder_y), 
+             color = "gold", shape = 4, size = 3, stroke = 2) +
+  geom_point(aes(x = centered_left_shoulder_x, y = centered_left_shoulder_y), 
+             color = "gold", shape = 4, size = 3, stroke = 2) +
+  geom_point(aes(x = centered_dominant_x, y = centered_dominant_y), 
+             color = "gold", shape = 1, size = 3, stroke = 2) +
+  labs(title = "Keypoints After Nose Centering",
+       x = "X Coordinate",
+       y = "Y Coordinate") +
   scale_y_continuous( # makes tight layout for y-axis (i.e. gets rid of extra space below 0%)
+    limits = c(-.25, 1),
+    expand = c(0, 0)
+  ) +
+  scale_x_continuous( # makes tight layout for x-axis (i.e. gets rid of extra space below 0%)
     limits = c(0, 1),
     expand = c(0, 0)
   ) +
-  scale_x_continuous( # makes tight layout for x-axis (i.e. gets rid of extra space below 0%)
-    limits = c(0, 1.1),
-    expand = c(0, 0)
+  my_theme() +
+  # increase font size for axis labels and title
+  theme(    axis.title = element_text(size = 14),
+            axis.text = element_text(size = 14),
+            plot.title = element_text(size = 14, face = "bold"),
+            legend.title = element_text(size = 14),
+            legend.text = element_text(size = 14),
+            plot.margin = margin(t = 10, r = 30, b = 10, l = 10)  # extra right margin
   )
 
-#after nose centering
-ggplot(single_frame) +
-  geom_point(aes(x = centered_nose_x, y = centered_nose_y), 
-             color = "purple", size = 3, stroke = 2) +
-  geom_point(aes(x = centered_right_shoulder_x, y = centered_right_shoulder_y), 
-             color = "purple", shape = 4, size = 3, stroke = 2) +
-  geom_point(aes(x = centered_left_shoulder_x, y = centered_left_shoulder_y), 
-             color = "purple", shape = 4, size = 3, stroke = 2) +
-  geom_point(aes(x = centered_dominant_x, y = centered_dominant_y), 
-             color = "purple", shape = 1, size = 3, stroke = 2) +
-  labs(title = "Keypoints after Nose Centering",
-       x = "X Coordinate",
-       y = "Y Coordinate") +
-  scale_y_continuous( # makes tight layout for y-axis (i.e. gets rid of extra space below 0%)
-    limits = c(-.5, 1),
-    expand = c(0, 0)
-  ) +
-  scale_x_continuous( # makes tight layout for x-axis (i.e. gets rid of extra space below 0%)
-    limits = c(-.2, 1.1),
-    expand = c(0, 0)
-  ) +
-  my_theme() +
-  # increase font size for axis labels and title
-  theme(    axis.title = element_text(size = 25),
-            axis.text = element_text(size = 20),
-            plot.title = element_text(size = 22, face = "bold"),
-            legend.title = element_text(size = 20),
-            legend.text = element_text(size = 20)) 
-
 #after shoulder scaling
-ggplot(single_frame) +
-  geom_point(aes(x = centered_nose_x, y = centered_nose_y), color = "black", size = 3, stroke = 2) +
-  geom_point(aes(x = scaled_right_shoulder_x, y = scaled_right_shoulder_y), color = "black", shape = 4, size = 3, stroke = 2) +
-  geom_point(aes(x = scaled_left_shoulder_x, y = scaled_left_shoulder_y), color = "black", shape = 4, size = 3, stroke = 2) +
-  geom_point(aes(x = normal_dominant_x, y = normal_dominant_y), color = "black", shape = 1, size = 3, stroke = 2) +
+shoulder_scaled_keypoints <- ggplot(single_frame) +
+  geom_point(aes(x = centered_nose_x, y = centered_nose_y), color = "maroon", size = 3) +
+  geom_point(aes(x = scaled_right_shoulder_x, y = scaled_right_shoulder_y), color = "maroon", shape = 4, size = 3, stroke = 2) +
+  geom_point(aes(x = scaled_left_shoulder_x, y = scaled_left_shoulder_y), color = "maroon", shape = 4, size = 3, stroke = 2) +
+  geom_point(aes(x = normal_dominant_x, y = normal_dominant_y), color = "maroon", shape = 1, size = 3, stroke = 2) +
   xlim(0, 1) + ylim(0, 1) +
-  labs(title = "Keypoints after Shoulder Scaling",
+  labs(title = "Keypoints After Shoulder Scaling",
        x = "X Coordinate",
        y = "Y Coordinate") +
   scale_y_continuous( # makes tight layout for y-axis (i.e. gets rid of extra space below 0%)
-    limits = c(-.5, 1),
+    limits = c(-.25, 1),
     expand = c(0, 0)
   ) +
   scale_x_continuous( # makes tight layout for x-axis (i.e. gets rid of extra space below 0%)
-    limits = c(-.2, 1.1),
+    limits = c(0, 1),
     expand = c(0, 0)
   ) +
   my_theme() +
   # increase font size for axis labels and title
-  theme(    axis.title = element_text(size = 25),
-            axis.text = element_text(size = 20),
-            plot.title = element_text(size = 22, face = "bold"),
-            legend.title = element_text(size = 20),
-            legend.text = element_text(size = 20)) 
+  theme(    axis.title = element_text(size = 14),
+            axis.text = element_text(size = 14),
+            plot.title = element_text(size = 14, face = "bold"),
+            legend.title = element_text(size = 14),
+            legend.text = element_text(size = 14),
+            plot.margin = margin(t = 10, r = 30, b = 10, l = 10)  # extra right margin
+  )
 
-# plots by frequency ----
-
-# calculate median split of Frequency
-
-medians <- medians %>%
-  mutate(Frequency_group = cut(Frequency, breaks = 2, labels = c("Low", "High"))) 
-medians$Frequency_group <- factor(medians$Frequency_group, levels = c("High", "Low"))
-
-# get range of Frequency_group groups Low and High
-range(medians$Frequency[medians$Frequency_group == "Low"], na.rm = TRUE)
-range(medians$Frequency[medians$Frequency_group == "High"], na.rm = TRUE)
-# plot frequency contours
-ggplot(medians, aes(x = response_median_x, y = response_median_y, color = Frequency_group, fill = Frequency_group)) +
-  stat_density_2d(geom = "polygon", alpha = 0.4, contour = TRUE, bins = 3
-                  ) +
-  scale_fill_manual(values = c("High" = "red", "Low" = "blue")) +
-  scale_color_manual(values = c("High" = "red", "Low" = "blue")) +
-  coord_fixed() +
-  labs(x = "Wrist X Coordinates", y = "Wrist Y Coordinates", fill = "Frequency", color = "Frequency") +
-  # add overall median point
-  geom_point(aes(x = overall_median_x, y = overall_median_y),
-             color = "black", size = 3, shape = 4) +
-  scale_x_continuous(limits = c(-.1, 0.5)) +
-  scale_y_continuous(limits = c(-.1, 0.5)) +
-  # remove x from legend
-  guides(color = guide_legend(override.aes = list(shape = NA))) +
-  my_theme() 
-
-
-# recreate above plot but with facets for MajorLocation and median point for each MajorLocation
-ggplot(medians, aes(x = response_median_x, y = response_median_y, color = Frequency_group, fill = Frequency_group)) +
-  stat_density_2d(geom = "polygon", alpha = 0.4, contour = TRUE, bins = 2) +
-  scale_fill_manual(values = c("High" = "red", "Low" = "blue")) +
-  scale_color_manual(values = c("High" = "red", "Low" = "blue")) +
-  coord_fixed() +
-  # set axis ranges
-  scale_x_continuous(limits = c(-.1, 0.5)) +
-  scale_y_continuous(limits = c(-.1, 0.5)) +
-  labs(x = "Wrist X Coordinates", y = "Wrist Y Coordinates", fill = "Frequency", color = "Frequency") +
-  # add major location median point
-  geom_point(aes(x = major_location_median_x, y = major_location_median_y), 
-             color = "black", size = 3, shape = 4) +
-  facet_wrap(~ MajorLocation) +
-  # remove x from legend
-  guides(color = guide_legend(override.aes = list(shape = NA))) +
-  my_theme() 
-
-# do the same plots for neighborhood density
-medians <- medians %>%
-  mutate(NeighborhoodDensity_group = cut(NeighborhoodDensity, breaks = 2, labels = c("Low", "High")))
-
-ggplot(medians, aes(x = response_median_x, y = response_median_y, color = NeighborhoodDensity_group, fill = NeighborhoodDensity_group)) +
-  stat_density_2d(geom = "polygon", alpha = 0.4, contour = TRUE, bins = 3) +
-  scale_fill_manual(values = c("Low" = "purple", "High" = "hotpink")) +
-  scale_color_manual(values = c("Low" = "purple", "High" = "hotpink")) +
-  coord_fixed() +
-  labs(x = "Wrist X Coordinates", y = "Wrist Y Coordinates", fill = "Neighborhood Density", color = "Neighborhood Density") +
-  # add overall median point
-  geom_point(aes(x = overall_median_x, y = overall_median_y), 
-             color = "black", size = 3, shape = 4)
-
-ggplot(medians, aes(x = response_median_x, y = response_median_y, color = NeighborhoodDensity_group, fill = NeighborhoodDensity_group)) +
-  stat_density_2d(geom = "polygon", alpha = 0.4, contour = TRUE, bins = 3) +
-  scale_fill_manual(values = c("Low" = "purple", "High" = "hotpink")) +
-  scale_color_manual(values = c("Low" = "purple", "High" = "hotpink")) +
-  coord_fixed() +
-  labs(x = "Wrist X Coordinates", y = "Wrist Y Coordinates", fill = "Neighborhood Density", color = "Neighborhood Density") +
-  # add overall median point
-  geom_point(aes(x = major_location_median_x, y = major_location_median_y), 
-             color = "black", size = 3, shape = 4) +
-  facet_wrap(~ MajorLocation)
-
-# plot wrist x and y coordinates with color gradient by y_distance_from_baseline_median; add x for overall median point
-ggplot(medians, aes(x = response_median_x, y = response_median_y, color = y_distance_from_median)) +
-  geom_point(alpha = 0.5) +
-  scale_color_gradient2(low = "turquoise", high = "purple", midpoint = 0) +
-  labs(title = "Dominant Wrist Coordinates with Y Distance from Baseline Median",
-       x = "Wrist X Coordinates",
-       y = "Wrist Y Coordinates",
-       color = "Y Distance from Baseline Median") +
-  theme_minimal() +
-  # add overall median point
-  geom_point(aes(x = overall_median_x, y = overall_median_y),
-             color = "black", size = 3, shape = 4)
-
-# plot relationship between frequency and distance from overall median
-ggplot(medians, aes(x = Frequency, y = distance_from_overall_median)) +
-  geom_point(alpha = 0.5) +
-  geom_smooth(method = "loess", color = "blue") +
-  labs(title = "Relationship between Frequency and Distance from Overall Median",
-       x = "Frequency",
-       y = "Distance from Overall Median") +
-  theme_minimal() 
-
-ggplot(medians, aes(x = Frequency, y = distance_from_major_location_median)) +
-  geom_point(alpha = 0.5) +
-  geom_smooth(method = "loess", color = "blue") +
-  labs(title = "Relationship between Frequency and Distance from Major Location Median",
-       x = "Frequency",
-       y = "Distance from Major Location Median") +
-  theme_minimal() + 
-  facet_wrap(~ MajorLocation)
+grid.arrange(
+  mp_normalized_keypoints, nose_centered_keypoints, shoulder_scaled_keypoints,
+  layout_matrix = rbind(c(1, 1, 2, 2),
+                        c(NA, 3, 3, NA))
+)
 
 # plot contours for MajorLocation
 
@@ -246,7 +153,8 @@ ggplot(shoulder_scaled, aes(x = normal_dominant_x,
   scale_y_continuous(limits = c(0, 0.5)) +
   coord_fixed() + # ensures that one unit on the x-axis is the same physical length as one unit on the y-axis
   # override x and y axis labels
-  labs(x = "Wrist X Coordinates",
+  labs(title = "Density Contours of Dominant Wrist Coordinates \nby Major Location",
+        x = "Wrist X Coordinates",
        y = "Wrist Y Coordinates") +
   # override legend title
   labs(
@@ -255,50 +163,84 @@ ggplot(shoulder_scaled, aes(x = normal_dominant_x,
   # supress color legend
   guides(color = "none") +
   my_theme() +
+  theme(    axis.title = element_text(size = 14),
+            axis.text = element_text(size = 14),
+            plot.title = element_text(size = 14, face = "bold"),
+            legend.title = element_text(size = 14),
+            legend.text = element_text(size = 14)
+  ) +
   scale_y_continuous( # makes tight layout for y-axis (i.e. gets rid of extra space below 0%)
-    limits = c(0, 1),
+    limits = c(-.25, 1),
     expand = c(0, 0)
   ) +
   scale_x_continuous( # makes tight layout for x-axis (i.e. gets rid of extra space below 0%)
-    limits = c(0, 1),
+    limits = c(-.25, 1),
     expand = c(0, 0)
   )
 
-# recreate MajorLocation contours plot with medians
 
-ggplot(medians, aes(x = response_median_x,
-                    y = response_median_y,
-                    fill = MajorLocation)) +
-  stat_density_2d(geom = "polygon",
-                  aes(color = MajorLocation),
-                  alpha = 0.7,
-                  contour = TRUE,
-                  bins = 2) +
-  scale_fill_manual(values = c(
-    "Body" = "black",
-    "Head" = "gray",
-    "Arm" = "maroon",
-    "Hand" = "turquoise",
-    "Neutral" = "gold")) +
-  scale_color_manual(values = rep("black", 5)) +
-  scale_x_continuous(limits = c(0, 0.5)) +
-  scale_y_continuous(limits = c(0, 0.5)) +
-  coord_fixed() + # ensures that one unit on the x-axis is the same physical length as one unit on the y-axis
-  # override x and y axis labels
-  labs(x = "Median Wrist X Coordinates",
-       y = "Median Wrist Y Coordinates") +
-  # override legend title
+# Response Medians for Arm Signs
+# -------------------------------------------------------------------
+# Assumes a data frame `responses` with one row per response point and
+# these columns (rename below if yours differ):
+#   Sign          - sign / item name (one facet per sign)
+#   MajorLocation - location category ("Arm", "Body", ...)
+#   median_x      - response median X coordinate
+#   median_y      - response median Y coordinate
+#   Frequency     - z-scored frequency (colour scale)
+
+
+# --- Column names: edit these to match your data --------------------
+responses <- responses %>%
+  rename(
+    Sign          = Sign,
+    MajorLocation = MajorLocation,
+    median_x      = median_x,
+    median_y      = median_y,
+    Frequency     = Frequency
+  )
+
+# --- Arm signs only, facets kept in the order they appear in the data
+arm_df <- medians %>%
+  filter(MajorLocation == "Arm") %>%
+  mutate(EntryID = fct_reorder(EntryID, NeighborhoodDensity, .desc = FALSE))
+
+# --- Reference points (no Sign column, so they appear in every panel)
+# Red X: median across all responses
+overall_median <- medians %>%
+  summarise(x = median(response_median_x, na.rm = TRUE),
+            y = median(response_median_y, na.rm = TRUE))
+
+# Blue circle: median across Arm responses
+arm_median <- arm_df %>%
+  summarise(x = median(response_median_x, na.rm = TRUE),
+            y = median(response_median_y, na.rm = TRUE))
+
+# --- Plot ------------------------------------------------------------
+arm_plot <- ggplot(arm_df, aes(x = response_median_x, y = response_median_y)) +
+  geom_point(aes(colour = Frequency), size = 2) +
+  geom_point(data = overall_median, aes(x = x, y = y),
+             shape = 4, colour = "red", size = 4, stroke = 1.2) +
+  geom_point(data = arm_median, aes(x = x, y = y),
+             shape = 1, colour = "blue", size = 4, stroke = 1.2) +
+  facet_wrap(~ EntryID, ncol = 8) +
+  scale_colour_gradient(low = "yellow", high = "darkgreen",
+                        name = "Frequency") +
+  scale_x_continuous(breaks = seq(0, 0.6, 0.2)) +
+  scale_y_continuous(breaks = seq(-0.2, 0.6, 0.2)) +
+  coord_cartesian(xlim = c(0, 0.65), ylim = c(-0.2, 0.6)) +
   labs(
-    fill = "Major Location"
+    title = "Response Medians for Arm Signs",
+    x = "Response Median X Coordinate",
+    y = "Response Median Y Coordinate"
   ) +
-  # supress color legend
-  guides(color = "none") +
-  my_theme() +
-  scale_y_continuous( # makes tight layout for y-axis (i.e. gets rid of extra space below 0%)
-    limits = c(0, 1),
-    expand = c(0, 0)
-  ) +
-  scale_x_continuous( # makes tight layout for x-axis (i.e. gets rid of extra space below 0%)
-    limits = c(0, 1),
-    expand = c(0, 0)
+  theme_minimal(base_size = 13) +
+  theme(
+    aspect.ratio = 1,
+    strip.text   = element_text(size = 9),
+    plot.background = element_rect(fill = "white", colour = NA)
   )
+
+arm_plot
+
+
